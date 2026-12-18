@@ -1,0 +1,6 @@
+# Differences between the real RG34XX-SP and the virtual one that are known in advance, each from the README's
+# "What is not modelled, and known differences". Format: section | side (device, model or both) | regular
+# expression | reason. Add a rule only with its source. A difference no rule matches is UNEXPLAINED: a finding.
+meta | both | ^kernel  | both snapshots must come from the same image; a kernel line on one side only is a setup fault
+kernel-errors | model | panfrost|1800000\.gpu | no GPU model without gpu=on: panfrost fails to probe (README)
+platform-drivers | model | ^1800000\.gpu none$ | no GPU model without gpu=on (README)

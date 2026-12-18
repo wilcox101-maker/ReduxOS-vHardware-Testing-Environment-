@@ -421,6 +421,19 @@ Every other H616 block is an "unimplemented device": reads give 0, and `-d unimp
   reports it, and leaves out a playback-rate window in which the codec's `late-max-us` shows a hold-up the
   guest's count cannot survive. A GitHub runner's own pauses have the same effect.
 
+## Comparing with the real device
+
+Everything above is desk-only until it is compared with the device. `tools/vdcollect.sh` takes a read-only
+snapshot of what the kernel found: bound drivers, deferred probes, probe errors, interrupt lines, regulators,
+clocks and rates, input devices, sound cards, display, MMC buses, radios, cpufreq, thermal zones, power states
+and modules. Take it with the same image on both sides (`sudo bash vdcollect.sh > device.vdc` over SSH or UART,
+and the same in the guest), then run `python3 tools/vdcompare.py device.vdc model.vdc`. The comparison prints
+every line found on only one side. A line is marked EXPECTED only when a rule in `tools/vd-expected.txt` matches it,
+and every rule there cites this README's list of known differences. Every other line is UNEXPLAINED: either a gap
+in the model or something wrong on the device. A desk dry run on the 20261217 image already found one gap: the
+image's PCF8563 RTC (i2c 0x51; the device has it, ReduxOS `docs/status.md` B3-12) is not modelled, so its probe
+fails here with a write error.
+
 ## Files
 
 | File | What it is |
@@ -450,6 +463,7 @@ Every other H616 block is an "unimplemented device": reads give 0, and `-d unimp
 | `tools/h264-gen-streams.sh`, `tools/h264-rewrite.py` | host: make the H.264 test streams and their reference decodes with ffmpeg/libx264 (`subset`, what the test uses, or `full`, 32 streams); the second rewrites headers for six streams of the full set |
 | `tools/gen-cabac-table.py` | host: regenerates `rg34xxsp-ve-h264-cabac.c` from the kernel file (see above) |
 | `tools/n64scene.py` | host: writes the 3D core's N64 test program at each run (its own boot code and RDP command lists, formats from the public n64brew wiki; no vendor code, nothing binary committed) |
+| `tools/vdcollect.sh`, `tools/vdcompare.py`, `tools/vd-expected.txt` | device and guest: read-only snapshot of what the kernel found; host: sets two snapshots side by side against the known differences (see "Comparing with the real device") |
 
 QEMU is GPL-2.0-or-later; the new machine files carry the same licence so they could be offered upstream.
 The scripts are GPL-2.0-only like the rest of ReduxOS, except the H.264 test tools (`guest/ve-h264-client.py`,
