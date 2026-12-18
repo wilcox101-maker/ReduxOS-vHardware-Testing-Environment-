@@ -4,4 +4,3 @@
 meta | both | ^kernel  | both snapshots must come from the same image; a kernel line on one side only is a setup fault
 kernel-errors | model | panfrost|1800000\.gpu | no GPU model without gpu=on: panfrost fails to probe (README)
 platform-drivers | model | ^1800000\.gpu none$ | no GPU model without gpu=on (README)
-mmc | both | type=SD name= | the card itself: the device reads its own card's name, the model shows QEMU's card model ("QEMU!")

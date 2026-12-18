@@ -35,7 +35,7 @@ dmesg 2>/dev/null | sed 's/^\[[ 0-9.]*\] //' | grep -E 'probe.*(failed|error)|fa
 
 # interrupt lines by name and controller (counts dropped)
 sec interrupts
-awk 'NR>1 { $1=""; out=""; for (i=2;i<=NF;i++) if ($i !~ /^[0-9]+$/) out=out" "$i; print out }' /proc/interrupts | sed 's/^ *//' | sort
+awk 'NR>1 { $1=""; out=""; for (i=2;i<=NF;i++) if ($i !~ /^[0-9]+$/) out=out" "$i; print out }' /proc/interrupts | sed 's/^ *//; s/:usb[0-9]*$/:usbN/' | sort
 
 # regulators: name, state, voltage as the driver set them (drivers/regulator/core.c sysfs)
 sec regulators
@@ -43,9 +43,9 @@ for r in /sys/class/regulator/regulator.*; do
 	echo "$(cat $r/name 2>/dev/null) state=$(cat $r/state 2>/dev/null) uV=$(cat $r/microvolts 2>/dev/null) users=$(cat $r/num_users 2>/dev/null)"
 done | sort
 
-# clocks with a user or a rate (drivers/clk/clk.c clk_summary: name enable prepare protect rate ...)
+# every clock and its rate (drivers/clk/clk.c clk_summary: name enable prepare protect rate ...); enable counts change with runtime PM (seen between two boots of the model), so they are left out
 sec clocks
-awk 'NR>2 && NF>=5 { print $1, "en="$2, "rate="$5 }' $D/clk/clk_summary 2>/dev/null | sort
+awk 'NR>2 && NF>=5 { print $1, "rate="$5 }' $D/clk/clk_summary 2>/dev/null | sort
 
 sec input
 grep '^N: Name=' /proc/bus/input/devices 2>/dev/null | sort
@@ -59,12 +59,13 @@ for c in /sys/class/drm/card*-*; do
 done | sort
 ls /sys/class/drm 2>/dev/null | grep -E '^(card|renderD)[0-9]+$' | sort
 
+# hosts by their platform device (the mmcN numbers follow probe order, which differs between boots)
 sec mmc
-for m in /sys/bus/mmc/devices/*; do
-	[ -e "$m" ] && echo "$(basename "$m") type=$(cat $m/type 2>/dev/null) name=$(cat $m/name 2>/dev/null)"
-done | sort
-for h in $D/mmc*; do
-	[ -r "$h/ios" ] && echo "$(basename "$h") $(grep -E 'timing spec|bus width|signal voltage' "$h/ios" | sed 's/^ *//' | tr '\n' ';')"
+for h in /sys/class/mmc_host/mmc*; do
+	[ -e "$h" ] || continue
+	n=$(basename "$h"); dev=$(basename "$(readlink -f "$h/device")")
+	for c in "$h"/"$n":*; do [ -e "$c" ] && echo "$dev card type=$(cat $c/type 2>/dev/null)"; done
+	[ -r "$D/$n/ios" ] && echo "$dev $(grep -E 'timing spec|bus width|signal voltage' "$D/$n/ios" | sed 's/^ *//; s/\t/ /g' | tr '\n' ';')"
 done | sort
 
 sec radios
