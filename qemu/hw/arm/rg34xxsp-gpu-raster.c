@@ -297,6 +297,9 @@ static inline void rg_texel(RgFrag *f, const RgTexUnit *u, const RgTexData *d, i
     }
 }
 
+/* fraction bits of the texel position for linear filtering (see rg_sample_level) */
+#define RG_SUBTEXEL_BITS 8
+
 /* OpenGL ES 3.0.6 section 3.8.7, table 3.19: wrap a texel index */
 static inline int rg_wrap(int i, int n, unsigned mode)
 {
@@ -336,13 +339,21 @@ static void rg_sample_level(RgFrag *f, const RgTexUnit *u, const RgTexData *d, f
     if (nearest) {
         rg_texel(f, u, d, rg_wrap((int)floorf(s), d->w, u->wrap_s), rg_wrap((int)floorf(t), d->h, u->wrap_t), c);
     } else {
-        float fs = s - 0.5f, ft = t - 0.5f, a, b, c00[4], c10[4], c01[4], c11[4];
-        int i0 = (int)floorf(fs), j0 = (int)floorf(ft);
+        /*
+         * u - 1/2 in fixed point with RG_SUBTEXEL_BITS fraction bits, rounded to nearest: the
+         * Mali-G31 has 8 bits of sub-texel precision (Mesa 25.2.8 panvk_vX_physical_device.c,
+         * subTexelPrecisionBits = 8), so texel choice and weights move in 1/256 steps; llvmpipe's
+         * 8-bit path does the same (lp_bld_sample_aos.c: iround(u * 256) - 128, >> 8, & 0xff)
+         */
+        float a, b, c00[4], c10[4], c01[4], c11[4];
+        int64_t qs = llrintf(fminf(fmaxf(s, -1e6f), 1e6f) * (1 << RG_SUBTEXEL_BITS)) - (1 << (RG_SUBTEXEL_BITS - 1));
+        int64_t qt = llrintf(fminf(fmaxf(t, -1e6f), 1e6f) * (1 << RG_SUBTEXEL_BITS)) - (1 << (RG_SUBTEXEL_BITS - 1));
+        int i0 = (int)(qs >> RG_SUBTEXEL_BITS), j0 = (int)(qt >> RG_SUBTEXEL_BITS);
         int x0 = rg_wrap(i0, d->w, u->wrap_s), x1 = rg_wrap(i0 + 1, d->w, u->wrap_s);
         int y0 = rg_wrap(j0, d->h, u->wrap_t), y1 = rg_wrap(j0 + 1, d->h, u->wrap_t);
 
-        a = fs - i0;
-        b = ft - j0;
+        a = (float)(qs & ((1 << RG_SUBTEXEL_BITS) - 1)) / (1 << RG_SUBTEXEL_BITS);
+        b = (float)(qt & ((1 << RG_SUBTEXEL_BITS) - 1)) / (1 << RG_SUBTEXEL_BITS);
         rg_texel(f, u, d, x0, y0, c00);
         rg_texel(f, u, d, x1, y0, c10);
         rg_texel(f, u, d, x0, y1, c01);
