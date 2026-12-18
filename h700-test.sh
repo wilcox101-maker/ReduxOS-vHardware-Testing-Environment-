@@ -28,6 +28,8 @@
 #                 no libx264 encoder)
 #   H264_SET=full decode all 32 H.264 streams of tools/h264-gen-streams.sh instead of its subset of 7
 #                 (a longer run by hand: about three more minutes in the guest)
+#   H700_SHADERS=<file> (--gpu) the shader presets rows S draw, one per line, in place of the nine; PRESET@fp32
+#                 draws it with Mesa's PAN_MESA_DEBUG=nofp16 (no 16-bit maths), to tell fp16 rounding from model faults
 # The image is never changed: a COPY gets the test's panel file (mkpanel.py: one 720x480 timing,
 # no stock data), h700-guest-check and a unit that runs it. Kernel and device tree come from the copy's BOOT
 # partition and the kernel arguments from its extlinux.conf (default entry, without "quiet"); SPL, TF-A and
@@ -165,7 +167,9 @@
 #                      shaders: sharp-bilinear-simple, zfast-crt, zfast-lcd, crt-pi, crt-easymode, crt-lottes-fast) and
 #                      the Retro Game Corps handheld guide (lcd3x, bevel, crt-geom). RetroArch 1.22.2 gfx/drivers_shader/
 #                      shader_glsl.c: "Linking GLSL program." per program, RARCH_ERR lines on failure, "Stock GLSL
-#                      shaders will be used." when no preset loads. Draws: the counters as for F2. E27: GLSL ES 3.00
+#                      shaders will be used." when no preset loads. Draws: the counters as for F2. E28: GLSL ES 3.00
+#                      5.9 and 8.3 (shifts, bitwise and, floatBitsToUint/Int), Mesa bifrost/ISA.xml F32_TO_U32,
+#                      U8_TO_F32, U8_TO_U32, RSHIFT_AND, ARSHIFT encodings. E27: GLSL ES 3.00
 #                      4.5.1 (sin, cos: absolute error 2^-11 on [-pi, pi]) and Mesa bi_lower_fsincos_32()
 #   card boot          u-boot tools/sunxi_egon.c + arch-sunxi/boot0.h (SPL header, AArch32 stub), dram_sun50i_h616.c
 #                      (DRAM line), TF-A plat/allwinner/common/sunxi_bl31_setup.c + sunxi_common.c (BL31 lines, SoC
@@ -226,6 +230,11 @@ else
 		debugfs -w -R "write $HERE/guest/$f /usr/local/lib/h700/$f" "$W/p2" >/dev/null 2>&1
 	done
 	if [ "$MODE" = gpu ]; then echo gpu > "$W/mode"; debugfs -w -R "write $W/mode /usr/local/lib/h700/mode" "$W/p2" >/dev/null 2>&1; fi
+	# H700_SHADERS=<file>: the shader presets to draw (one per line, PRESET or PRESET@fp32), in place of the set
+	if [ -n "${H700_SHADERS:-}" ]; then
+		[ -r "$H700_SHADERS" ] || { echo "H700_SHADERS: no file $H700_SHADERS" >&2; exit 2; }
+		debugfs -w -R "write $(readlink -f "$H700_SHADERS") /usr/local/lib/h700/shaders" "$W/p2" >/dev/null 2>&1
+	fi
 	# The video engine's test stream and its reference decode, made here (nothing binary is kept in the repo):
 	# 7 pictures of ffmpeg's testsrc2 pattern at 176x144, one P picture per group and two B pictures between
 	# references, so that no picture is deeper than 2 in the prediction chain; fixed options, one thread and
@@ -517,6 +526,7 @@ ge "E22 polygon offset: factor and units decide which of two coplanar draws wins
 ge "E23 mipmaps: nearest-mipmap, trilinear and the maximum-LOD clamp (sections 3.8.10, 3.8.11)" mipmap "ok * wrong=0 *"
 ge "E24 flat varyings take the provoking (last) vertex, gl_FragCoord is the pixel centre and depth (tolerance 1)" "flatvary fragcoord" "ok * wrong=0*"
 ge "E27 sin and cos (FSIN_TABLE, FCOS_TABLE and Mesa's Taylor step), inversesqrt (FRSQ) and a mediump max (tolerance 1)" trig "ok * wrong=0*"
+ge "E28 integer and bit operations on 32-bit values (uint(), >>, &, floatBitsToUint/Int: F32_TO_U32, U8_TO_F32, U8_TO_U32, U16_TO_U32, RSHIFT_AND, ARSHIFT), exact" intbits "ok * wrong=0*"
 ge "E25 the instructions the 3D core's shaders need: f16/f32 arithmetic, exp2/log2, rounding and integer operations (tolerance 2), integer vertex attributes, texelFetch" "alu intattr texfetch" "ok * wrong=0*"
 r=0; d=; for k in depth-tests-passed depth-tests-failed stencil-tests-passed stencil-tests-failed primitives-clipped triangles-culled mip-samples-level1; do x=$(rose after gl "$k"); d+="$k +$x, "; num "$x" && [ "$x" -gt 0 ] || r=1; done
 for k in zs-unsupported frame-shaders-unknown; do x=$(rose after gl "$k"); d+="$k +$x, "; [ "$x" = 0 ] || r=1; done

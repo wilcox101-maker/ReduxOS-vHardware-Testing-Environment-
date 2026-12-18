@@ -53,13 +53,13 @@
 
 enum { F_NOP, F_FMA, F_FADD, F_MOV, F_V2F16, F_FCMP, F_LSHIFT_OR, F_F16_TO_F32, F_MKVEC, F_FROUND, F_FROUND_V2F16,
        F_FMA_V2F16, F_FADD_V2F16, F_FCMP_V2F16, F_CSEL, F_LSHIFT_OR_V2I16, F_LSHIFT_XOR, F_RSHIFT_OR, F_FMA_RSCALE,
-       F_FADD_LSCALE, F_FREXPE, F_IMUL };
+       F_FADD_LSCALE, F_FREXPE, F_IMUL, F_RSHIFT_AND, F_ARSHIFT, F_X8_TO_X32, F_X16_TO_X32 };
 enum { A_NOP, A_MOV, A_FADD, A_FMAX, A_FMIN, A_FRCP, A_FRSQ, A_ATEST, A_BLEND, A_LD_ATTR_IMM, A_LEA_ATTR_IMM,
        A_ST_CVT, A_LD_VAR_IMM, A_V2F16, A_F16_TO_F32, A_MKVEC, A_VAR_TEX, A_JUMP, A_BRANCHZ_I16, A_DISCARD,
        A_FROUND, A_FROUND_V2F16, A_U16_TO_F32, A_LD_VAR_SPECIAL, A_FADD_V2F16, A_FMIN_V2F16, A_FCMP_F32,
        A_FCMP_V2F16, A_ICMP, A_MUX, A_MUX_V2I16, A_SWZ, A_F32_TO_S32, A_S32_TO_F32, A_U32_TO_F32, A_TEXS_2D,
        A_CLPER_OLD, A_FRCP_F16, A_FLOGD, A_FEXP, A_LD_VAR_FLAT, A_ISUB, A_IABS, A_FREXPE, A_TEXC,
-       A_FMAX_V2F16, A_FSIN_TABLE, A_FCOS_TABLE };
+       A_FMAX_V2F16, A_FSIN_TABLE, A_FCOS_TABLE, A_F32_TO_U32, A_X8_TO_F32, A_X8_TO_X32, A_X16_TO_X32 };
 
 enum { FAU_CONST, FAU_UNIFORM, FAU_BLEND, FAU_PC_HI, FAU_BAD };
 /*
@@ -71,7 +71,7 @@ static const uint8_t rg_bi_fma_srcs[] = {
     [F_NOP] = 0, [F_FMA] = 3, [F_FADD] = 2, [F_MOV] = 1, [F_V2F16] = 2, [F_FCMP] = 2, [F_LSHIFT_OR] = 3,
     [F_F16_TO_F32] = 1, [F_MKVEC] = 2, [F_FROUND] = 1, [F_FROUND_V2F16] = 1, [F_FMA_V2F16] = 3,
     [F_FADD_V2F16] = 2, [F_FCMP_V2F16] = 2, [F_CSEL] = 4, [F_LSHIFT_OR_V2I16] = 3, [F_LSHIFT_XOR] = 3,
-    [F_RSHIFT_OR] = 3, [F_FMA_RSCALE] = 4, [F_FADD_LSCALE] = 2, [F_FREXPE] = 1, [F_IMUL] = 2,
+    [F_RSHIFT_OR] = 3, [F_FMA_RSCALE] = 4, [F_FADD_LSCALE] = 2, [F_FREXPE] = 1, [F_IMUL] = 2, [F_RSHIFT_AND] = 3, [F_ARSHIFT] = 3, [F_X8_TO_X32] = 1, [F_X16_TO_X32] = 1,
 };
 static const uint8_t rg_bi_add_srcs[] = {
     [A_NOP] = 0, [A_MOV] = 1, [A_FADD] = 2, [A_FMAX] = 2, [A_FMIN] = 2, [A_FRCP] = 1, [A_FRSQ] = 1, [A_ATEST] = 2,
@@ -81,7 +81,7 @@ static const uint8_t rg_bi_add_srcs[] = {
     [A_FMIN_V2F16] = 2, [A_FCMP_F32] = 2, [A_FCMP_V2F16] = 2, [A_ICMP] = 2, [A_MUX] = 3, [A_MUX_V2I16] = 3,
     [A_SWZ] = 1, [A_F32_TO_S32] = 1, [A_S32_TO_F32] = 1, [A_U32_TO_F32] = 1, [A_TEXS_2D] = 2, [A_CLPER_OLD] = 2,
     [A_FRCP_F16] = 1, [A_FLOGD] = 1, [A_FEXP] = 2, [A_LD_VAR_FLAT] = 0, [A_ISUB] = 2, [A_IABS] = 1, [A_FREXPE] = 1,
-    [A_TEXC] = 3, [A_FMAX_V2F16] = 2, [A_FSIN_TABLE] = 1, [A_FCOS_TABLE] = 1,
+    [A_TEXC] = 3, [A_FMAX_V2F16] = 2, [A_FSIN_TABLE] = 1, [A_FCOS_TABLE] = 1, [A_F32_TO_U32] = 1, [A_X8_TO_F32] = 1, [A_X8_TO_X32] = 1, [A_X16_TO_X32] = 1,
 };
 
 
@@ -264,6 +264,14 @@ static bool rg_bi_decode_fma(RgBiTuple *tp)
         tp->fop = F_LSHIFT_XOR;
     } else if ((b & 0x7f3800) == 0x303000) {            /* RSHIFT_OR.i32 */
         tp->fop = F_RSHIFT_OR;
+    } else if ((b & 0x7f3800) == 0x301000) {            /* RSHIFT_AND.i32 */
+        tp->fop = F_RSHIFT_AND;
+    } else if ((b & 0x7ff838) == 0x335018) {            /* ARSHIFT.i32 */
+        tp->fop = F_ARSHIFT;
+    } else if ((b & 0x7fffc8) == 0x700b40 || (b & 0x7fffc8) == 0x700b48) {  /* S8_TO_S32, U8_TO_U32 */
+        tp->fop = F_X8_TO_X32;
+    } else if ((b & 0x7fffe8) == 0x700cc0 || (b & 0x7fffe8) == 0x700cc8) {  /* S16_TO_S32, U16_TO_U32 */
+        tp->fop = F_X16_TO_X32;
     } else if ((b & 0x7c0000) == 0x280000) {            /* FMA_RSCALE.f32 */
         if (extract32(b, 12, 3) >= 5) {                 /* "special" n with rtz, scale16, left: not modelled */
             return false;
@@ -403,6 +411,14 @@ static bool rg_bi_decode_add(RgBiTuple *tp)
         tp->aop = A_SWZ;
     } else if ((b & 0xfffc8) == 0x3c980 || (b & 0xffff8) == 0x3cca0) {  /* F32_TO_S32 */
         tp->aop = A_F32_TO_S32;
+    } else if ((b & 0xfffc8) == 0x3c988 || (b & 0xffff8) == 0x3cca8) {  /* F32_TO_U32 */
+        tp->aop = A_F32_TO_U32;
+    } else if ((b & 0xfffc8) == 0x3cb80 || (b & 0xfffc8) == 0x3cb88) {  /* S8_TO_F32, U8_TO_F32 */
+        tp->aop = A_X8_TO_F32;
+    } else if ((b & 0xfffc8) == 0x3cb40 || (b & 0xfffc8) == 0x3cb48) {  /* S8_TO_S32, U8_TO_U32 */
+        tp->aop = A_X8_TO_X32;
+    } else if ((b & 0xfffe8) == 0x3ccc0 || (b & 0xfffe8) == 0x3ccc8) {  /* S16_TO_S32, U16_TO_U32 */
+        tp->aop = A_X16_TO_X32;
     } else if ((b & 0xfffc8) == 0x3cbc0 || (b & 0xfffc8) == 0x3cbc8) {  /* S32_TO_F32, U32_TO_F32 */
         if (extract32(b, 4, 2)) {                       /* rounding other than to nearest even: not modelled */
             return false;
@@ -1360,6 +1376,48 @@ int rg_bi_run(const RgBiShader *sh, RgBiThread *t)
                 t->insns++;
                 break;
             }
+            case F_RSHIFT_AND:
+            case F_ARSHIFT: {
+                /*
+                 * RSHIFT_AND.i32: (source 0 >> amount, logical) & source 1,
+                 * not1 bit 14 (set: ~source 1), not_result bit 15 (clear:
+                 * the result inverted, ISA.xml lists "not" first).
+                 * ARSHIFT.i32: source 0 >> amount, arithmetic; source 1 is
+                 * the zero slot (ISA.xml src mask 0x8). The amount is byte
+                 * "lane2" (bits 9-10) of source 2. inferred: modulo 32, as
+                 * for RSHIFT_OR.
+                 */
+                unsigned amt = (v[(b >> 6) & 7] >> (8 * extract32(b, 9, 2))) & 31;
+
+                if (tp->fop == F_ARSHIFT) {
+                    f = (uint32_t)((int32_t)v[b & 7] >> amt);
+                } else {
+                    uint32_t y = v[(b >> 3) & 7];
+
+                    f = (v[b & 7] >> amt) & ((b & BIT(14)) ? ~y : y);
+                    if (!(b & BIT(15))) {
+                        f = ~f;
+                    }
+                }
+                t->insns++;
+                break;
+            }
+            case F_X8_TO_X32: {
+                /* S8_TO_S32, U8_TO_U32 (FMA unit): byte "lane0" (bits 4-5) of source 0, widened; bit 3 unsigned */
+                uint8_t by = v[b & 7] >> (8 * extract32(b, 4, 2));
+
+                f = (b & BIT(3)) ? by : (uint32_t)(int32_t)(int8_t)by;
+                t->insns++;
+                break;
+            }
+            case F_X16_TO_X32: {
+                /* S16_TO_S32, U16_TO_U32 (FMA unit): half "lane0" (bit 4) of source 0, widened; bit 3 unsigned */
+                uint16_t hv = v[b & 7] >> ((b & BIT(4)) ? 16 : 0);
+
+                f = (b & BIT(3)) ? hv : (uint32_t)(int32_t)(int16_t)hv;
+                t->insns++;
+                break;
+            }
             case F_LSHIFT_XOR:
             case F_RSHIFT_OR: {
                 /*
@@ -1798,6 +1856,36 @@ int rg_bi_run(const RgBiShader *sh, RgBiThread *t)
             case A_S32_TO_F32:
                 a = f2u((float)(int32_t)v[b & 7]);
                 break;
+            case A_F32_TO_U32: {
+                /*
+                 * F32_TO_U32: as F32_TO_S32, to an unsigned integer.
+                 * inferred: saturating to [0, 2^32 - 1], NaN gives 0.
+                 */
+                float x = u2f(v[b & 7]);
+                double d = rg_bi_round(x, (b & 0xffff8) == 0x3cca8 ? 4 : extract32(b, 4, 2));
+
+                a = isnan(x) || d <= 0.0 ? 0 : d >= 4294967295.0 ? 0xffffffffu : (uint32_t)d;
+                break;
+            }
+            case A_X16_TO_X32: {
+                /* S16_TO_S32, U16_TO_U32 (ADD unit): half "lane0" (bit 4) of source 0; bit 3 unsigned */
+                uint16_t hv = v[b & 7] >> ((b & BIT(4)) ? 16 : 0);
+
+                a = (b & BIT(3)) ? hv : (uint32_t)(int32_t)(int16_t)hv;
+                break;
+            }
+            case A_X8_TO_F32:
+            case A_X8_TO_X32: {
+                /*
+                 * S8_TO_F32, U8_TO_F32, S8_TO_S32, U8_TO_U32 (ADD unit):
+                 * byte "lane0" (bits 4-5) of source 0; bit 3 unsigned.
+                 */
+                uint8_t by = v[b & 7] >> (8 * extract32(b, 4, 2));
+                int32_t iv = (b & BIT(3)) ? by : (int8_t)by;
+
+                a = tp->aop == A_X8_TO_F32 ? f2u((float)iv) : (uint32_t)iv;
+                break;
+            }
             case A_U32_TO_F32:
                 a = f2u((float)v[b & 7]);
                 break;

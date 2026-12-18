@@ -91,14 +91,17 @@ n64_run() {
 	# n64_run [PRESET TAG SECONDS]: with a preset, RetroArch draws the same program through that shader preset
 	# (--set-shader, as redux-run does for a player's pick) and every line and picture is named TAG
 	local core=/usr/lib/aarch64-linux-gnu/libretro/mupen64plus_next_libretro.so rom=$HT/n64test.z64
-	local pre=${1:-} tag=${2:-n64} secs=${3:-50} l b pid= try=0 k0 e0 rn sh=()
+	local pre=${1:-} tag=${2:-n64} secs=${3:-50} l b pid= try=0 k0 e0 rn sh=() env=()
 	l=/tmp/h700-$tag.log
+	# PRESET@fp32: the same preset with Mesa's PAN_MESA_DEBUG=nofp16 (pan_screen.c: no fp16, no 16-bit constants),
+	# so that panfrost compiles mediump as 32-bit; llvmpipe ignores the variable
+	case "$pre" in *@fp32) pre=${pre%@fp32}; env=(PAN_MESA_DEBUG=nofp16) ;; esac
 	if [ -n "$pre" ]; then
 		# as redux-run does with redux-game-settings' answer: video_shader_enable in an --appendconfig file, the
 		# preset with --set-shader (without the first, RetroArch 1.22 logs "Stock GLSL shaders will be used")
 		echo 'video_shader_enable = "true"' > /tmp/h700-$tag.cfg
 		sh=(--appendconfig /tmp/h700-$tag.cfg --set-shader "$SHADERS/$pre")
-		out "$tag-setup: preset=$pre file=$([ -r "$SHADERS/$pre" ] && echo present || echo absent) core=$([ -r $core ] && echo present || echo absent) program=$([ -r "$rom" ] && echo present || echo absent)"
+		out "$tag-setup: preset=$pre env=$(echo "${env[@]}" | grep . || echo none) file=$([ -r "$SHADERS/$pre" ] && echo present || echo absent) core=$([ -r $core ] && echo present || echo absent) program=$([ -r "$rom" ] && echo present || echo absent)"
 		[ -r "$SHADERS/$pre" ] || return 0
 	else
 		out "n64-setup: core=$([ -r $core ] && echo present || echo absent) program=$([ -r "$rom" ] && echo present || echo absent) retroarch=$(has retroarch && echo present || echo absent)"
@@ -110,7 +113,7 @@ n64_run() {
 	[ "$GMODE" = gpu ] && ask props mali-${tag}a
 	while [ $try -lt 4 ] && [ -z "$pid" ]; do
 		try=$((try + 1))
-		(cd /tmp && HOME=/root setsid retroarch -L $core "$rom" "${sh[@]}" --verbose > $l 2>&1 &)
+		(cd /tmp && HOME=/root setsid env "${env[@]}" retroarch -L $core "$rom" "${sh[@]}" --verbose > $l 2>&1 &)
 		sleep 20; pid=$(live retroarch | head -1)
 		if [ -z "$pid" ] || grep -q 'Fatal' $l; then pkill -KILL -x retroarch; sleep 5; pid=; fi
 	done
