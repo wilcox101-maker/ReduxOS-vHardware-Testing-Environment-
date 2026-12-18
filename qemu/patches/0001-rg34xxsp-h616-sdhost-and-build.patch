@@ -1,7 +1,7 @@
 QEMU v11.1.4: H616 SD/MMC host classes and the rg34xxsp machine's build entries
 
-Part of ReduxOS emulator/ (the virtual Anbernic RG34XX-SP). The machine itself is new files that
-emulator/build-qemu.sh copies into the tree (hw/arm/anbernic-rg34xxsp.c, hw/arm/rg34xxsp-*.c,
+Part of ReduxOS-vHardware-Testing-Environment (the virtual Anbernic RG34XX-SP). The machine itself is new files that
+build-qemu.sh copies into the tree (hw/arm/anbernic-rg34xxsp.c, hw/arm/rg34xxsp-*.c,
 include/hw/arm/rg34xxsp.h); this patch holds every change to files QEMU already has.
 
 hw/sd/allwinner-sdhost: two new classes for the H616 family (H616, H618, H700).

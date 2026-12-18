@@ -1,45 +1,45 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
 # h700-test.sh — boot a ReduxOS DEVICE image on the virtual Anbernic RG34XX-SP and check what its own kernel
-# and drivers see. The virtual device is QEMU `-M rg34xxsp` (emulator/README.md): models of the H700's real
+# and drivers see. The virtual device is QEMU `-M rg34xxsp` (README.md): models of the H700's real
 # register blocks, so the image runs with the kernel, device tree and drivers it ships. Desk only: it proves
 # the image against the model, and the model was written from the open drivers and datasheets, not measured
 # on the device. A pass here is not a bench pass.
-# usage: emulator/h700-test.sh IMAGE.img[.zst]            -> IMAGE.h700.log, .h700.txt (report),
+# usage: h700-test.sh IMAGE.img[.zst]            -> IMAGE.h700.log, .h700.txt (report),
 #                                                           .h700.host.txt, .h700.screen-*.png, .h700.unimp.txt
-#        emulator/h700-test.sh --card-boot IMAGE.img[.zst] boot the copy WITHOUT -kernel: the image's own SPL, TF-A
+#        h700-test.sh --card-boot IMAGE.img[.zst] boot the copy WITHOUT -kernel: the image's own SPL, TF-A
 #                                                          and u-boot run (the model's boot ROM step loads the SPL
 #                                                          from the card); a short report of the boot stages only
 #                                                          -> IMAGE.h700-card.log, .h700-card.txt, ...
-#        emulator/h700-test.sh --gpu IMAGE.img[.zst]       boot the copy with -M rg34xxsp,gpu=on (the GPU model, off by
+#        h700-test.sh --gpu IMAGE.img[.zst]       boot the copy with -M rg34xxsp,gpu=on (the GPU model, off by
 #                                                          default) and check panfrost's probe, what the frontend
 #                                                          draws through the model, the job path, drawing through
 #                                                          the image's own Mesa, the error paths and, last, the
 #                                                          image's 3D core (RetroArch, mupen64plus_next) on a test
 #                                                          program made here
 #                                                          -> IMAGE.h700-gpu.log, .h700-gpu.txt, ...
-#        emulator/h700-test.sh --check-log LOG            only check an existing run (LOG = IMAGE.h700.log,
+#        h700-test.sh --check-log LOG            only check an existing run (LOG = IMAGE.h700.log,
 #                                                          IMAGE.h700-card.log or IMAGE.h700-gpu.log)
-#   QEMU=<path>   the emulator from emulator/build-qemu.sh (default: emulator/out/qemu-system-aarch64)
+#   QEMU=<path>   the emulator from build-qemu.sh (default: out/qemu-system-aarch64)
 #   DTB=<name>    device tree to boot instead of the one u-boot picks for the original panel
 #                 (sun50i-h700-anbernic-rg34xx-sp-redux-panel.dtb, uboot/patches/0001: PE6 low)
 #   FFMPEG=<path> the ffmpeg that makes the video engine's test streams (default: ffmpeg; without one the MPEG-2
 #                 decode rows are a single info row, and so are the H.264 decode rows, also when that ffmpeg has
 #                 no libx264 encoder)
-#   H264_SET=full decode all 32 H.264 streams of emulator/tools/h264-gen-streams.sh instead of its subset of 7
+#   H264_SET=full decode all 32 H.264 streams of tools/h264-gen-streams.sh instead of its subset of 7
 #                 (a longer run by hand: about three more minutes in the guest)
-# The image is never changed: a COPY gets the test's panel file (emulator/mkpanel.py: one 720x480 timing,
+# The image is never changed: a COPY gets the test's panel file (mkpanel.py: one 720x480 timing,
 # no stock data), h700-guest-check and a unit that runs it. Kernel and device tree come from the copy's BOOT
 # partition and the kernel arguments from its extlinux.conf (default entry, without "quiet"); SPL, TF-A and
 # u-boot are not run (the model starts the kernel directly and answers PSCI itself). With --card-boot they are:
 # the same copy boots by itself, h700-guest-check reports the boot facts only (the default entry is "quiet", so
 # the kernel's own PSCI and CPU lines never reach the console) and asks for the power key. u-boot saves its
 # environment to the copy's BOOT partition, as it does on a card.
-# The copy also gets the test's guest-side clients (emulator/guest/, into /usr/local/lib/h700) and, for the video
+# The copy also gets the test's guest-side clients (guest/, into /usr/local/lib/h700) and, for the video
 # engine, an MPEG-2 stream and its reference decode, both made here with the host's ffmpeg for this run (176x144,
 # 7 pictures from ffmpeg's own testsrc2 pattern, fixed options, -bitexact) and H.264 streams with theirs
-# (emulator/tools/h264-gen-streams.sh: libx264, fixed options, one thread, -bitexact; the reference is decoded
-# with -cpuflags 0, ffmpeg's C code), and the 3D core's N64 test program (emulator/tools/n64scene.py, written for
+# (tools/h264-gen-streams.sh: libx264, fixed options, one thread, -bitexact; the reference is decoded
+# with -cpuflags 0, ffmpeg's C code), and the 3D core's N64 test program (tools/n64scene.py, written for
 # these tests: its own boot code, no vendor code, GPL-2.0-or-later): no binary is kept in the repository.
 # With --gpu the machine gets gpu=on and h700-guest-check reports the GPU facts only (the word "gpu" in
 # /usr/local/lib/h700/mode tells it); the error-path tests run last, and the kernel-log check of that run allows
@@ -139,7 +139,7 @@
 #                      picture: the same rule as the normal run's panel row (720x480, >= 3 colours, >= half the
 #                      panel lit: sun4i-drm scan-out as the display model shows it); how equal it is to the
 #                      software-rendered picture of the normal run is reported only, no source gives a bound
-#   GPU, drawing       emulator/guest/gltest.py through the image's own Mesa 25.2.8 (EGL on GBM, GLES 2): expected
+#   GPU, drawing       guest/gltest.py through the image's own Mesa 25.2.8 (EGL on GBM, GLES 2): expected
 #                      pixels computed in the test from the OpenGL ES 3.0.6 specification, never from a renderer:
 #                      3.6.1 (coverage by pixel centre, shared edges drawn once, perspective-correct interpolation,
 #                      equation 3.9), 2.9.1 (fans, strips), 3.8.7 (wrap modes), 3.8.10 (nearest, linear), 4.1.7
@@ -154,7 +154,7 @@
 #                      panfrost_z_depth_offset(). E26: the counters rg34xxsp-gpu-zs.c, -clip.c and -raster.c keep
 #                      for what those tests draw (gltest.py t_depth, t_stencil, t_clip*, t_cull, t_mipmap)
 #   GPU, 3D core       the image's RetroArch (/etc/retroarch.cfg: video gl, context kms) with its mupen64plus_next core
-#                      (GLideN64) on emulator/tools/n64scene.py's program, whose RDP command list enables the depth
+#                      (GLideN64) on tools/n64scene.py's program, whose RDP command list enables the depth
 #                      compare and update (Set Other Modes "z compare", "z update": n64brew "Reality Display Processor/Commands/
 #                      Other modes"), so depth tests must pass in the model; the counters as for F2. The picture: the
 #                      panel row's rule; its equality with the normal run's llvmpipe picture of the same program is
@@ -186,7 +186,7 @@ else
 	[ -n "${1:-}" ] || { sed -n '2,45p' "$0"; exit 2; }
 	IMG=$(readlink -f "$1"); [ -f "$IMG" ] || { echo "no image: $1" >&2; exit 2; }
 	QEMU=${QEMU:-$HERE/out/qemu-system-aarch64}
-	[ -x "$QEMU" ] || { echo "no emulator at $QEMU: run emulator/build-qemu.sh first" >&2; exit 2; }
+	[ -x "$QEMU" ] || { echo "no emulator at $QEMU: run build-qemu.sh first" >&2; exit 2; }
 	for t in sfdisk mcopy mtype mdir mmd mformat debugfs python3 truncate; do
 		command -v "$t" >/dev/null || { echo "missing host tool: $t" >&2; exit 2; }; done
 	W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
@@ -244,7 +244,7 @@ else
 			VESTREAM="$VESTREAM error=$(tr '\n' ' ' < "$W/ffmpeg.err" | tr -s ' ' '_' | cut -c1-120)"
 		fi
 	fi
-	# The H.264 streams and their reference decodes, made here by emulator/tools/h264-gen-streams.sh (its header
+	# The H.264 streams and their reference decodes, made here by tools/h264-gen-streams.sh (its header
 	# lists the streams and what each covers). Exit status 3 of the generator: this ffmpeg has no libx264.
 	H264STREAM="h264-streams: ffmpeg=none"
 	if [ "$MODE" = kernel ] && command -v "$FF" >/dev/null 2>&1; then
@@ -257,7 +257,7 @@ else
 			H264STREAM="h264-streams: made=yes $(printf '%s\n' "$hout" | sed -n 's/^h264-streams: //p' | tail -1) written=$(grep -c '^Allocated inode' "$W/h264.dbg")"
 		fi
 	fi
-	# The 3D core's test program (N64, 1 MiB), made here by emulator/tools/n64scene.py for the --gpu run and for the
+	# The 3D core's test program (N64, 1 MiB), made here by tools/n64scene.py for the --gpu run and for the
 	# normal run, whose software-rendered picture of it the --gpu run compares its own with
 	N64PROG="n64-program: made=no"
 	if [ "$MODE" != card ]; then
@@ -411,7 +411,7 @@ bad=$(val dmesg-bad); [ "$bad" = 0 ] && ! grep -aqE 'Kernel panic|Unable to hand
 check "no kernel warning, oops, BUG or panic" $? "${bad:-?} flagged lines"
 grep -aq 'reboot: Power down' "$LOG" && ! printf '%s\n' "$OUT" | grep -q '^== power-key: no power-off' && [ "$RC" = 0 ]
 check "power key powers the system off cleanly: PSCI SYSTEM_OFF in BL31, which switches the AXP717 model off" $? "emulator exit status $RC"
-info "not repeated here" "the hardware checks of the normal run (emulator/h700-test.sh IMAGE); u-boot wrote uboot.env to the copy"
+info "not repeated here" "the hardware checks of the normal run (h700-test.sh IMAGE); u-boot wrote uboot.env to the copy"
 elif [ "$MODE" = gpu ]; then
 # --- GPU run: -M rg34xxsp,gpu=on. Rows B (driver side), F (what the frontend draws), C (job path), E (drawing through the
 # image's Mesa), D (error paths, last). The model's counters are read at four points: menu (the frontend is up and
@@ -460,7 +460,7 @@ if [ $fe != 0 ]; then :
 elif num "$px" && num "$eq" && num "$w2" && [ "$px" -gt 0 ]; then
 	info "F3 the same picture against the normal run's software-rendered one (gpu=off, $(basename "${P%-gpu}").screen-menu.png)" "$eq of $px pixels equal ($(awk -v a="$eq" -v b="$px" 'BEGIN{printf "%.2f", a * 100 / b}') %), $w2 within 2 per channel ($(awk -v a="$w2" -v b="$px" 'BEGIN{printf "%.2f", a * 100 / b}') %). Reported only: the two runs are different boots (the clock in the picture, what the frontend had selected) and no source gives a bound; look at both pictures when the number is low"
 else
-	info "F3 the same picture against the normal run's software-rendered one (gpu=off)" "not compared: ${sm:-no note} (run emulator/h700-test.sh on the same image first; its $(basename "${P%-gpu}").screen-menu.png is the other picture)"
+	info "F3 the same picture against the normal run's software-rendered one (gpu=off)" "not compared: ${sm:-no note} (run h700-test.sh on the same image first; its $(basename "${P%-gpu}").screen-menu.png is the other picture)"
 fi
 [ $fe != 0 ] || info "F host time per frame in the model's renderer" "last $(hp menu frame-ms-last) ms, longest $(hp menu frame-ms-max) ms over $(hp menu frames-rendered) frames of $(field "$gc" name) (one interpreted fragment thread per pixel; depends on the host)"
 if [ -n "$(val gpu-jobs)" ]; then check "C, D the job tests ran" 1 "$(val gpu-jobs)"; else
@@ -558,7 +558,7 @@ if [ $there != 0 ]; then :
 elif num "$px" && num "$eq" && num "$w2" && [ "$px" -gt 0 ]; then
 	info "G3 the same picture against the normal run's software-rendered one (gpu=off, llvmpipe; $(basename "${P%-gpu}").screen-n64.png)" "$eq of $px pixels equal ($(awk -v a="$eq" -v b="$px" 'BEGIN{printf "%.3f", a * 100 / b}') %), $w2 within 2 per channel ($(awk -v a="$w2" -v b="$px" 'BEGIN{printf "%.3f", a * 100 / b}') %). Reported only: no source gives a bound for two renderers (ES 3.0.6 allows differences in rasterisation and LOD); look at both pictures when the number is low"
 else
-	info "G3 the same picture against the normal run's software-rendered one (gpu=off)" "not compared: ${sm:-no note} (run emulator/h700-test.sh on the same image first; its $(basename "${P%-gpu}").screen-n64.png is the other picture)"
+	info "G3 the same picture against the normal run's software-rendered one (gpu=off)" "not compared: ${sm:-no note} (run h700-test.sh on the same image first; its $(basename "${P%-gpu}").screen-n64.png is the other picture)"
 fi
 [ $there != 0 ] || info "G host time per frame in the model's renderer, and the driver's job timeout during the 3D core" "frames rendered in the 50 s: ${nf:-?}; last $(hp n64 frame-ms-last) ms, longest of the whole run $(hp n64 frame-ms-max) ms ($(hp n64 frame-ms-max-what | tr '_' ' ')); $(val n64-kmsg) (panfrost's JOB_TIMEOUT_MS is 500; a frame the model takes longer for can end in \"gpu sched timeout\": seen 0 to 2 times per run before, cause not found)"
 fi
@@ -575,7 +575,7 @@ grep -aq 'reboot: Power down' "$LOG" && ! printf '%s\n' "$OUT" | grep -q '^== po
 check "power key powers the system off cleanly" $? "emulator exit status $RC"
 ug=$(hval 'unimp ve-gpu'); [ "$(field "$ug" gpu)" = 0 ]
 check "with the model on, no access to the GPU's register range is left on the unmodelled list" $? "${ug:-none}"
-info "not repeated here" "the hardware checks of the normal run (emulator/h700-test.sh IMAGE), which also has the rows for the default machine: no GPU model, panfrost's probe fails, software rendering"
+info "not repeated here" "the hardware checks of the normal run (h700-test.sh IMAGE), which also has the rows for the default machine: no GPU model, panfrost's probe fails, software rendering"
 else
 
 # --- boot ---
@@ -689,7 +689,7 @@ r=$?; race=
 # hci_h5.c h5_open() arms its timer (jiffies + 1) before hci_serdev.c hci_uart_register_device_priv() has done
 # INIT_WORK(&hu->write_work): when the timer wins, __queue_work() warns and nothing is ever sent
 [ "$(field "$bp" hci0)" = absent ] && printf '%s\n' "$OUT" | grep -q '^== dmesg-line: .*__queue_work' \
-	&& race="the image's kernel lost a race in its own Bluetooth UART probe (WARNING in __queue_work, see the kernel check and emulator/README.md); the model answered SYNC and was never sent CONFIG; "
+	&& race="the image's kernel lost a race in its own Bluetooth UART probe (WARNING in __queue_work, see the kernel check and README.md); the model answered SYNC and was never sent CONFIG; "
 if [ "$there" = 0 ]; then known "Bluetooth: three-wire link up, the image's own firmware file downloaded whole and in order to the chip model (counted, not run), hci0 registered" $r "$race${bp:-none}; ${br:-none}; model: $(printf '%s' "$hb" | cut -c1-260)"; else check_if $there "Bluetooth: three-wire link up, the image's own firmware file downloaded whole and in order to the chip model (counted, not run), hci0 registered" $r "$race${bp:-none}; ${br:-none}; model: $(printf '%s' "$hb" | cut -c1-260)"; fi
 [ "$(field "$bp" tools)" = yes ] && [ "$(field "$bp" hci0)" = present ]; tools=$?
 nob=; [ "$(field "$bp" tools)" = yes ] && [ "$(field "$bp" hci0)" = absent ] && [ $there = 0 ] && nob="not run: there is no hci0 (row above); "

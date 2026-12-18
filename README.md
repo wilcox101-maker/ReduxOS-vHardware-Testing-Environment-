@@ -1,4 +1,10 @@
-# The virtual RG34XX-SP (`emulator/`)
+# ReduxOS vHardware Testing Environment: the virtual RG34XX-SP
+
+The virtual hardware that [ReduxOS](https://github.com/wilcox101-maker/ReduxOS-Allwinner-H700) tests its device images on. It lived in ReduxOS's `emulator/` folder
+until 2026-12-18; this repository keeps that folder's history (`git filter-repo`), so the pull request numbers in
+the older commit messages are ReduxOS's. ReduxOS CI checks this repository out at a pinned commit into `emulator/`.
+Licence: GPL-2.0 ([`LICENSE`](LICENSE)), as QEMU and ReduxOS; credits in [`CREDITS.md`](CREDITS.md), sources
+and pins in [`PROVENANCE.md`](PROVENANCE.md).
 
 A QEMU machine, `-M rg34xxsp`, that models the Anbernic RG34XX-SP's Allwinner H700 hardware closely enough
 that a ReduxOS **device** image boots on it unchanged: its own kernel, its own device tree and the real
@@ -9,18 +15,21 @@ at a desk and in CI before it goes near a card.
 > datasheets. Nothing in it was measured on the device. A pass here shows that the image and the model agree;
 > it is not a bench pass, and it never replaces one. No stock firmware, vendor code or panel table is used.
 
-The older QEMU checks ([`image/qemu/`](../image/qemu/)) boot a CI image with Ubuntu's generic kernel on QEMU's
+The older QEMU checks (ReduxOS [`image/qemu/`](https://github.com/wilcox101-maker/ReduxOS-Allwinner-H700/tree/main/image/qemu)) boot a CI image with Ubuntu's generic kernel on QEMU's
 `virt` board; they cover user space only. This machine covers what they cannot: the H700 kernel, the board
 device tree and the drivers under it.
 
 ## Use
 
+On your own computer (Linux, Windows through WSL2, macOS through a Linux VM): [`docs/running-locally.md`](docs/running-locally.md),
+with what each needs and what is tested.
+
 ```sh
-emulator/build-qemu.sh                      # QEMU v11.1.4 (pinned) + emulator/qemu -> emulator/out/
-python3 emulator/h700ctl.py selftest emulator/out/qemu-system-aarch64     # no image needed
-emulator/h700-test.sh out/<device image>.img[.zst]                        # boot the image and check it
-emulator/h700-test.sh --card-boot out/<device image>.img[.zst]            # boot it through its own SPL, TF-A, u-boot
-emulator/h700-test.sh --gpu out/<device image>.img[.zst]                  # boot it with the GPU model on (gpu=on)
+build-qemu.sh                      # QEMU v11.1.4 (pinned) + qemu/ -> out/
+python3 h700ctl.py selftest out/qemu-system-aarch64     # no image needed
+h700-test.sh out/<device image>.img[.zst]                        # boot the image and check it
+h700-test.sh --card-boot out/<device image>.img[.zst]            # boot it through its own SPL, TF-A, u-boot
+h700-test.sh --gpu out/<device image>.img[.zst]                  # boot it with the GPU model on (gpu=on)
 ```
 
 Host packages (Ubuntu 24.04): `git build-essential ninja-build python3-venv pkg-config libglib2.0-dev
@@ -33,8 +42,9 @@ takes about 8 CPU-minutes (3 minutes on 4 fast cores); the test 7 to 10 minutes,
 the GPU run about 5. No root is needed and nothing is written to a card or to the
 image: the test works on a copy.
 
-In CI, `ci.yml` builds the emulator (cached per source state) and runs the self-test on every pull request, and
-boots main's newest device image on it when anything under `emulator/` changed; `device-image.yml` boots every
+In CI, this repository's `ci.yml` builds the emulator (cached per source state), runs the self-test and boots
+ReduxOS main's newest device image on it (all three runs) on every pull request. In ReduxOS, `ci.yml` does the
+same when the pinned commit (`emulator.pin`) changes, and `device-image.yml` boots every
 image it builds and keeps the report, console log and screenshots as the `virtual-device-<run>` artifact. Both
 run the normal test first, the card-boot run after it and the GPU run last.
 
@@ -151,7 +161,7 @@ preset per line) replaces the list. The presets add about 8 minutes to each of t
 ### By hand
 
 ```sh
-q=emulator/out/qemu-system-aarch64
+q=out/qemu-system-aarch64
 $q -M rg34xxsp,audiodev=snd -m 2G -audiodev none,id=snd \
    -kernel vmlinuz -dtb sun50i-h700-anbernic-rg34xx-sp-redux-panel.dtb -append "<extlinux append line>" \
    -drive file=card.img,format=raw,if=sd,index=0 \
@@ -182,8 +192,8 @@ extlinux entry). `-m` must then be 512M, 1G, 2G or 4G.
 - QEMU USB devices (`-device usb-kbd`) are not seen by the guest with the image's device tree, which routes
   the one port to the gadget side; `-global rg34xxsp-usb.host-port-always=on` is a test switch that ignores
   the route.
-- The panel needs a panel file on BOOT, as on a real card ([`docs/panel.md`](../docs/panel.md)). For the
-  model, `emulator/mkpanel.py` writes one with a plain 720x480 timing and no init commands.
+- The panel needs a panel file on BOOT, as on a real card ([`docs/panel.md`](https://github.com/wilcox101-maker/ReduxOS-Allwinner-H700/blob/main/docs/panel.md)). For the
+  model, `mkpanel.py` writes one with a plain 720x480 timing and no init commands.
 - A VNC viewer on `127.0.0.1:5900` shows the 720x480 panel and sends the keyboard to the controls.
   `-audiodev pa,id=snd` (or `alsa`, `wav,path=...,out.frequency=48000`) plays the speaker output on the host
   if the build found that library.
@@ -358,7 +368,7 @@ Every other H616 block is an "unimplemented device": reads give 0, and `-d unimp
   AArch64). The DRAM controller answers status bits and the size probe; the chip geometry is made up from
   `-m`, there is no training and no failure case. The charge-only start of the SPL (powered on by USB alone)
   cannot be produced. Bootcount and A/B slot logic are not exercised (the A/B logic has its own QEMU test,
-  [`docs/ro-root.md`](../docs/ro-root.md)).
+  [`docs/ro-root.md`](https://github.com/wilcox101-maker/ReduxOS-Allwinner-H700/blob/main/docs/ro-root.md)).
 - **Timing is not the device's.** QEMU's generic timer runs on whole nanoseconds, so the machine declares a
   25 MHz counter instead of 24 MHz to keep guest time and host time in step (with 24 MHz the guest clock ran
   1.6 % fast and the sound drifted). Code runs at emulation speed, not Cortex-A53 speed: do not read
@@ -421,7 +431,7 @@ Every other H616 block is an "unimplemented device": reads give 0, and `-d unimp
 | `qemu/hw/arm/rg34xxsp-power.c` | TF2 slot, undervolt alarm |
 | `qemu/hw/arm/rg34xxsp-ve.c`, `rg34xxsp-ve-mpeg2.c`, `rg34xxsp-ve-mpeg2.h` | video engine: registers, interrupt and output formats; the MPEG-2 picture decoder |
 | `qemu/hw/arm/rg34xxsp-ve-h264.c`, `-recon.c`, `.h`, `-int.h` | the H.264 decoder of the video engine: unpacking of registers and table memory, CAVLC, CABAC, macroblock layer, motion vectors; transforms, prediction, deblocking |
-| `qemu/hw/arm/rg34xxsp-ve-h264-cabac.c` | CABAC context initialisation values (ITU-T H.264 Tables 9-12 to 9-23). **Generated** by `tools/gen-cabac-table.py` from the Linux kernel's copy of the same tables, `drivers/media/platform/rockchip/rkvdec/rkvdec-cabac.c` at the pinned commit; GPL-2.0-only, the kernel file's copyright line kept. To regenerate: `python3 emulator/tools/gen-cabac-table.py <linux>/drivers/media/platform/rockchip/rkvdec/rkvdec-cabac.c > emulator/qemu/hw/arm/rg34xxsp-ve-h264-cabac.c` |
+| `qemu/hw/arm/rg34xxsp-ve-h264-cabac.c` | CABAC context initialisation values (ITU-T H.264 Tables 9-12 to 9-23). **Generated** by `tools/gen-cabac-table.py` from the Linux kernel's copy of the same tables, `drivers/media/platform/rockchip/rkvdec/rkvdec-cabac.c` at the pinned commit; GPL-2.0-only, the kernel file's copyright line kept. To regenerate: `python3 tools/gen-cabac-table.py <linux>/drivers/media/platform/rockchip/rkvdec/rkvdec-cabac.c > qemu/hw/arm/rg34xxsp-ve-h264-cabac.c` |
 | `qemu/hw/arm/rg34xxsp-gpu.c` | Mali-G31 registers, MMU and job manager (machine property `gpu`, off by default) |
 | `qemu/hw/arm/rg34xxsp-gpu-decode.c`, `-bifrost.c`, `-raster.c`, `-zs.c`, `-clip.c`, `rg34xxsp-gpu-render.h` | the GPU model's renderer: job decode and vertex stage, Bifrost interpreter, rasteriser with textures, mipmaps, culling and blending; depth/stencil targets and tests, polygon offset; primitive clipping |
 | `qemu/patches/0001-*.patch` | the only changes to files QEMU already has: H616 SD host classes, SDIO card interrupt, build entries |

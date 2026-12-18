@@ -1,9 +1,9 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
 # h700-guest-check — runs INSIDE the guest on the virtual RG34XX-SP (QEMU `-M rg34xxsp`), injected into a COPY
-# of a device image by emulator/h700-test.sh; never shipped. It reports what the image's own kernel and
+# of a device image by h700-test.sh; never shipped. It reports what the image's own kernel and
 # drivers see, one "== key: value" line per fact on the console, and asks the host for outside events with
-# "== step: ..." lines (emulator/h700ctl.py watch does them: a key press, a model property, a screenshot).
+# "== step: ..." lines (h700ctl.py watch does them: a key press, a model property, a screenshot).
 # The host parses the console log; this script changes nothing on the boot card except what it restores. For its
 # checks it loads the gadget modules and, where the image has not, the cpufreq driver; the image's games-card
 # service writes its folders to the test's own TF2 card.
@@ -20,7 +20,7 @@
 # the image's EGL and GLES libraries and checks the pixels against values it computes from the specification),
 # ve-mpeg2-client.py, ve-h264-client.py with h264parse.py and ve-other-codec-probe.py (V4L2 stateless clients for
 # the video engine) and, when the host has ffmpeg, vetest/ with an MPEG-2 stream and h264test/ with H.264 streams
-# (when its ffmpeg has libx264), each with ffmpeg's decode of it, and n64test.z64 (emulator/tools/n64scene.py),
+# (when its ffmpeg has libx264), each with ffmpeg's decode of it, and n64test.z64 (tools/n64scene.py),
 # all made by the host for this run.
 out() { echo "== $*"; }
 val() { cat "$1" 2>/dev/null | tr -d '\0' | tr '\n' ' ' | sed 's/ *$//'; }
@@ -78,7 +78,7 @@ gpu_clients() {
 fe_pid() { pgrep -x redux-menu | head -1 | grep . || pgrep -x retroarch | head -1; }
 fe_on_gpu() { local p; p=$(fe_pid); [ -n "$p" ] && ls -l "/proc/$p/fd" 2>/dev/null | grep -q renderD; }
 # The 3D core: the image's own RetroArch runs its mupen64plus_next core (GLideN64 on GLES 3) on the test's N64
-# program, $HT/n64test.z64, which the host made for this run with emulator/tools/n64scene.py (a static scene of
+# program, $HT/n64test.z64, which the host made for this run with tools/n64scene.py (a static scene of
 # depth-buffered, intersecting, Gouraud-shaded triangles; no vendor code). The frontend's own loop (the player's
 # login shell on tty1) is held and the frontend ended, so that RetroArch can take the display; afterwards the loop
 # goes on and starts the frontend again. RetroArch's first mode set after the frontend sometimes fails ("Fatal"
