@@ -426,6 +426,10 @@ while time.time() < end and (not got or got[-1] != sentinel):
             continue
         for o in range(0, len(d) - 23, 24):
             _, _, t, c, v = struct.unpack("qqHHi", d[o:o + 24])
+            # EV_KEY value 2 is the input core's autorepeat (Documentation/input/event-codes.rst), not a second
+            # press: it comes when the host's hold outlasts the repeat delay on a slow runner, so it is left out
+            if t == 1 and v == 2:
+                continue
             if t in (1, 5) or (t == 3 and "-a" in sys.argv):
                 got.append("%s:%x=%d" % (fds[fd], c, v))
                 # tell the host at once: it holds each control until its event shows up here
