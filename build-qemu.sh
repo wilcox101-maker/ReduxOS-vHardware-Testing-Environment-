@@ -1,11 +1,11 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
 # build-qemu.sh — build the QEMU that has the virtual Anbernic RG34XX-SP (`-M rg34xxsp`).
-# usage: emulator/build-qemu.sh [OUT_DIR]      (default: emulator/out)
+# usage: build-qemu.sh [OUT_DIR]      (default: out)
 #   -> OUT_DIR/qemu-system-aarch64 and OUT_DIR/BUILD-INFO.txt
 # Takes QEMU at the pinned release (git tag checked against the pinned commit, so the source is exactly
-# the one in PROVENANCE.md), applies emulator/qemu/patches/*.patch, copies in the new source files under
-# emulator/qemu/hw and emulator/qemu/include, and builds only the aarch64 system emulator. No window toolkit:
+# the one in PROVENANCE.md), applies qemu/patches/*.patch, copies in the new source files under
+# qemu/hw and qemu/include, and builds only the aarch64 system emulator. No window toolkit:
 # the panel is reached over VNC (-vnc) or as screenshots (QMP screendump).
 # Nothing is downloaded but QEMU's source and the subprojects its own build pins; no binary is committed.
 #   WORK=<dir>  where the source and build trees go (default: a temporary directory, removed afterwards)
@@ -45,7 +45,7 @@ mkdir -p "$BLD"; cd "$BLD"
 ninja -j "$JOBS" qemu-system-aarch64
 install -m 0755 qemu-system-aarch64 "$OUT/qemu-system-aarch64"
 "$OUT/qemu-system-aarch64" -M help | grep -q '^rg34xxsp ' || { echo "the build has no rg34xxsp machine" >&2; exit 1; }
-{ echo "QEMU $QEMU_TAG ($QEMU_COMMIT) + ReduxOS emulator/qemu"
+{ echo "QEMU $QEMU_TAG ($QEMU_COMMIT) + ReduxOS-vHardware-Testing-Environment qemu/"
   echo "machine: $("$OUT/qemu-system-aarch64" -M help | grep '^rg34xxsp ')"
   echo "sources:"; (cd "$HERE/qemu" && find . -type f | sort | xargs sha256sum); } > "$OUT/BUILD-INFO.txt"
 echo "built $OUT/qemu-system-aarch64"

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 # h700ctl.py — host side of the virtual RG34XX-SP (QEMU `-M rg34xxsp`). Python standard library only.
-#   h700ctl.py key QMP NAME [MS]            press and release a control (table: emulator/README.md), MS held
+#   h700ctl.py key QMP NAME [MS]            press and release a control (table: README.md), MS held
 #   h700ctl.py set QMP OBJECT PROPERTY JSON  set a model property, e.g. `set QMP pmic battery-percent 42`
 #   h700ctl.py shot QMP OUT.png              save the panel picture (QMP screendump) as a PNG
 #   h700ctl.py tone WAV START END [HZ]       dominant frequency and peak of the captured sound between two
@@ -23,8 +23,8 @@
 import json, math, os, socket, struct, sys, time, zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "image", "qemu"))
-import screen  # noqa: E402  (image/qemu/screen.py: PPM -> PNG, statistics)
+sys.path.insert(0, HERE)
+import screen  # noqa: E402  (screen.py: PPM -> PNG, statistics; also ReduxOS image/qemu/screen.py)
 
 # control -> (QEMU key, input device the kernel reports it on, Linux key code). Device tree: gpio-keys-gamepad
 # and gpio-keys-volume in kernel/dts/sun50i-h700-anbernic-rg34xx-sp-redux.dts; "pad" is udevmon's merged
@@ -214,7 +214,7 @@ def tone(path, start, end, want=1000):
 
 
 # What `props NAME` writes to the host notes: NAME -> (object under /machine, its properties). The values are the
-# models' own read-outs and counters (emulator/README.md, "Other things a test can read or change").
+# models' own read-outs and counters (README.md, "Other things a test can read or change").
 RAILS = ["dcdc1", "dcdc2", "dcdc3", "dcdc4", "aldo1", "aldo2", "aldo3", "aldo4", "bldo1", "bldo2", "bldo3", "bldo4",
          "cldo1", "cldo2", "cldo3", "cldo4", "cpusldo", "boost"]
 MALI_JOBS = ["null", "write-value", "cache-flush", "compute", "vertex", "geometry", "tiler", "fused", "fragment",

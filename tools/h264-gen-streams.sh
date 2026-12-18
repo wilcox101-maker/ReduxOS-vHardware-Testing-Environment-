@@ -3,7 +3,7 @@
 # h264-gen-streams.sh DIR [subset|full] — make the H.264 test streams of the virtual video engine and the
 # reference decode of each, with the host's ffmpeg (libx264). Nothing binary is kept in the repository: the
 # streams are made on every run from ffmpeg's own test sources, with one thread and -bitexact, so that the same
-# ffmpeg and libx264 give the same bytes. Used by emulator/h700-test.sh (subset); `full` is for a longer run by hand.
+# ffmpeg and libx264 give the same bytes. Used by h700-test.sh (subset); `full` is for a longer run by hand.
 #   FFMPEG=<path>   the ffmpeg to use (default: ffmpeg); it needs the libx264 encoder
 # Output in DIR: NAME.h264 (Annex B) and NAME.nv12 (ffmpeg's decode: NV12, output order, visible size), and a
 # last line "h264-streams: set=... streams=N pictures=N bytes=N" on stdout. Exit status 3: no libx264 in this ffmpeg.
