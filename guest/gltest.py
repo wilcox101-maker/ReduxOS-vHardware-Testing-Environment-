@@ -7,7 +7,7 @@
 # Tests: info flat fan strip edges smooth persp texnearest texlinear texrepeat blend scissor mediump tex4444
 #        tex565 texla branch discard whole
 #        depth depth24s8 depthmask stencil clip-nearfar clip-w clip-side cull polyoffset mipmap (added later)
-#        flatvary fragcoord alu intattr texfetch (added with the 3D emulator core's instructions)
+#        flatvary fragcoord alu intattr texfetch (added with the 3D emulator core's instructions), trig, intbits
 # SPDX-License-Identifier: GPL-2.0-only
 import ctypes, glob, math, os, struct, sys
 from ctypes import c_void_p, c_int, c_uint, c_float, c_char_p, byref, POINTER
@@ -1022,10 +1022,45 @@ def t_trig(g):
     n, bad, first = compare(g.read(), e, tol=1)
     report('trig', n, bad, first, 'tol=1')
 
+def t_intbits(g):
+    # integer and bit operations on 32-bit values (GLSL ES 3.00 sections 5.9 and 8.3: uint(), >> on signed and
+    # unsigned, &, floatBitsToUint/floatBitsToInt); Mesa 25.2.8 compiles them to F32_TO_U32, U8_TO_F32 and
+    # U8_TO_U32 (a byte of a register, "lane0"), RSHIFT_AND and ARSHIFT (bifrost/ISA.xml). Six bands of rows, one
+    # operation each, over x = 0..63; the shader writes each result as k / 255, so the expected bytes are exact.
+    if not es3(g):
+        print('== gl-intbits: FAIL no ES 3 context (%s)' % g.version); return
+    vs = '#version 300 es\nin vec4 a0; void main() { gl_Position = a0; }'
+    fs = ('#version 300 es\nprecision highp float; precision highp int; out vec4 o;\n'
+          'void main() {\n'
+          '  float fx = gl_FragCoord.x, fy = gl_FragCoord.y; uint u = uint(fx); uint r;\n'
+          '  if (fy < 10.0) r = u * 4u;\n'
+          '  else if (fy < 20.0) r = (u * 5u) & 255u;\n'
+          '  else if (fy < 30.0) r = ((u * 4096u) >> 8) & 255u;\n'
+          '  else if (fy < 40.0) r = floatBitsToUint(fx) >> 24;\n'
+          '  else if (fy < 50.0) r = (floatBitsToUint(fx) >> 16) & 255u;\n'
+          '  else r = uint((floatBitsToInt(-fx) >> 23) & 255);\n'
+          '  o = vec4(float(r) / 255.0, 0.0, 0.0, 1.0);\n'
+          '}')
+    try:
+        g.program(vs, fs)
+    except RuntimeError as ex:
+        print('== gl-intbits: FAIL %s' % ex); return
+    g.clear(0, 0, 0, 0)
+    g.attribs((4, [-1, -1, 0, 1, 1, -1, 0, 1, 1, 1, 0, 1, -1, -1, 0, 1, 1, 1, 0, 1, -1, 1, 0, 1]))
+    g.gl.glDrawArrays(4, 0, 6)
+    def e(x, y):
+        fx = x + 0.5; bits = struct.unpack('<I', struct.pack('<f', fx))[0]; band = y // 10
+        r = [x * 4, (x * 5) & 255, ((x * 4096) >> 8) & 255, bits >> 24, (bits >> 16) & 255,
+             ((struct.unpack('<i', struct.pack('<f', -fx))[0]) >> 23) & 255][min(band, 5)]
+        return (r & 255, 0, 0, 255)
+    n, bad, first = compare(g.read(), e)
+    report('intbits', n, bad, first)
+
 TESTS3D = [('depth', t_depth), ('depth24s8', t_depth24), ('depthmask', t_depthmask), ('stencil', t_stencil),
            ('clip-nearfar', t_clipz), ('clip-w', t_clipw), ('clip-side', t_clipside), ('cull', t_cull),
            ('polyoffset', t_polyoffset), ('mipmap', t_mipmap), ('flatvary', t_flatvary), ('fragcoord', t_fragcoord),
-           ('alu', t_alu), ('intattr', t_intattr), ('texfetch', t_texfetch), ('trig', t_trig)]
+           ('alu', t_alu), ('intattr', t_intattr), ('texfetch', t_texfetch), ('trig', t_trig),
+           ('intbits', t_intbits)]
 
 def main():
     want = sys.argv[1:]
