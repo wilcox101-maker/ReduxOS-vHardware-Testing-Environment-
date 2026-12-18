@@ -21,6 +21,9 @@ device tree and the drivers under it.
 
 ## Use
 
+On your own computer (Linux, Windows through WSL2, macOS through a Linux VM): [`docs/running-locally.md`](docs/running-locally.md),
+with what each needs and what is tested.
+
 ```sh
 build-qemu.sh                      # QEMU v11.1.4 (pinned) + qemu/ -> out/
 python3 h700ctl.py selftest out/qemu-system-aarch64     # no image needed
